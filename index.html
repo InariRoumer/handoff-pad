@@ -219,7 +219,7 @@
 
     .action-bar {
       display: grid;
-      grid-template-columns: 1.3fr 1fr;
+      grid-template-columns: 1fr;
       gap: 8px;
     }
 
@@ -392,8 +392,7 @@
       <h2 class="section-title">2. 整形済みプロンプト</h2>
 
       <div class="action-bar">
-        <button type="button" class="btn-primary" id="copyPromptBtn">プロンプトをコピー</button>
-        <button type="button" class="btn-ok" id="saveHistoryBtn">履歴に記録</button>
+        <button type="button" class="btn-primary" id="copyAndSaveBtn">コピーして履歴に記録</button>
       </div>
 
       <pre class="preview" id="previewBox"></pre>
@@ -454,8 +453,7 @@
       criteriaInput: document.getElementById('criteriaInput'),
       clearFormBtn: document.getElementById('clearFormBtn'),
       previewBox: document.getElementById('previewBox'),
-      copyPromptBtn: document.getElementById('copyPromptBtn'),
-      saveHistoryBtn: document.getElementById('saveHistoryBtn'),
+      copyAndSaveBtn: document.getElementById('copyAndSaveBtn'),
       downloadMdBtn: document.getElementById('downloadMdBtn'),
       copyMdBtn: document.getElementById('copyMdBtn'),
       historyList: document.getElementById('historyList'),
@@ -691,21 +689,26 @@
       showToast('入力をクリアしました');
     });
 
-    els.copyPromptBtn.addEventListener('click', () => {
-      copyText(buildPrompt(currentProject()), 'プロンプトをコピーしました');
-    });
-
-    els.saveHistoryBtn.addEventListener('click', () => {
+    els.copyAndSaveBtn.addEventListener('click', () => {
       const p = currentProject();
       const text = buildPrompt(p);
-      p.history.unshift({
-        time: new Date().toLocaleString('ja-JP'),
-        mode: p.mode,
-        text
-      });
-      saveState();
-      renderHistory();
-      showToast('履歴に記録しました');
+      const latest = p.history[0];
+      const isDuplicate = latest && latest.mode === p.mode && latest.text === text;
+      if (!isDuplicate) {
+        p.history.unshift({
+          time: new Date().toLocaleString('ja-JP'),
+          mode: p.mode,
+          text
+        });
+        saveState();
+        renderHistory();
+      }
+      copyText(
+        text,
+        isDuplicate
+          ? 'コピーしました（直前と同一のため履歴追加はスキップ）'
+          : 'コピーして履歴に記録しました'
+      );
     });
 
     els.historyList.addEventListener('click', (e) => {
