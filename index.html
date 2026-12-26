@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>Handoff Pad</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --danger: #f87171;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .project-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, input[type="text"], textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font: inherit;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      min-height: 44px;
+      padding: 0 14px;
+      transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    button:active { opacity: 0.75; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: transparent;
+    }
+
+    .btn-secondary {
+      background: #334155;
+      border-color: #475569;
+    }
+
+    .btn-ok {
+      background: var(--ok);
+      color: #064e3b;
+      border-color: transparent;
+    }
+
+    .btn-small {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.4);
+      background: transparent;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pane {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+    }
+
+    .mode-btn.active-gemini {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mode-btn.active-ag {
+      background: rgba(129, 140, 248, 0.18);
+      border-color: var(--accent-2);
+      color: #c7d2fe;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 88px;
+      line-height: 1.55;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .toggle-row input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+    }
+
+    .action-bar {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+    }
+
+    .sub-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    pre.preview {
+      margin: 0;
+      padding: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      max-height: 360px;
+      overflow-y: auto;
+      color: #f1f5f9;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .badge-gemini {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+    }
+
+    .badge-ag {
+      background: rgba(129, 140, 248, 0.2);
+      color: #c7d2fe;
+    }
+
+    .history-body {
+      font-size: 0.86rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #cbd5e1;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #0284c7;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transition: transform 0.2s, opacity 0.2s;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 20px 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Handoff Pad</div>
+    <div class="project-bar">
+      <select id="projectSelect" aria-label="プロジェクト選択"></select>
+      <button type="button" class="btn-small" id="addProjectBtn">＋新規</button>
+      <button type="button" class="btn-small" id="exportJsonBtn">JSON保存</button>
+      <button type="button" class="btn-small" id="importJsonBtn">JSON読込</button>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </div>
+  </header>
+
+  <main>
+    <!-- 左ペイン：入力 -->
+    <section class="pane">
+      <h2 class="section-title">1. 送信先とメモ入力</h2>
+
+      <div class="mode-switch">
+        <button type="button" id="modeGemini" class="mode-btn">Geminiへ（設計・切り分け）</button>
+        <button type="button" id="modeAg" class="mode-btn">Antigravityへ（実装・修正）</button>
+      </div>
+
+      <label class="toggle-row">
+        <span>開発ルールを先頭に付与（1変数・仮説先出し・脱線防止）</span>
+        <input type="checkbox" id="includeRules" checked>
+      </label>
+
+      <div class="field">
+        <label for="contextInput">現在の状況 / 前回の結果・エラー</label>
+        <textarea id="contextInput" placeholder="例：Yoga TabのChromeで開いたが、ボタンが画面幅からはみ出た。前回の修正ログなど。"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="hypothesisInput">原因仮説 / 今回相談したい軸</label>
+        <textarea id="hypothesisInput" placeholder="例：CSSのグリッド幅指定が固定値になっている可能性。まずはレスポンシブ崩れだけ直したい。"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="changesInput">今回の変更点（1〜2点に絞る）</label>
+        <textarea id="changesInput" placeholder="例：1) 900px以下で1カラムに切り替える。他は触らない。"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="criteriaInput">合格基準（Pass / Fail）</label>
+        <textarea id="criteriaInput" placeholder="例：Pass = 横画面で2ペイン、画面分割時は1カラムで横スクロールが出ないこと。"></textarea>
+      </div>
+
+      <div class="sub-actions">
+        <button type="button" class="btn-small btn-danger" id="clearFormBtn">入力をクリア</button>
+      </div>
+    </section>
+
+    <!-- 右ペイン：出力・履歴 -->
+    <section class="pane">
+      <h2 class="section-title">2. 整形済みプロンプト</h2>
+
+      <div class="action-bar">
+        <button type="button" class="btn-primary" id="copyPromptBtn">プロンプトをコピー</button>
+        <button type="button" class="btn-ok" id="saveHistoryBtn">履歴に記録</button>
+      </div>
+
+      <pre class="preview" id="previewBox"></pre>
+
+      <div class="sub-actions">
+        <button type="button" class="btn-secondary btn-small" id="downloadMdBtn">HANDOFF.md 書き出し</button>
+        <button type="button" class="btn-small" id="copyMdBtn">HANDOFF.md 全文コピー</button>
+      </div>
+
+      <h2 class="section-title" style="margin-top: 6px;">3. やり取り履歴</h2>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'handoff_pad_v1';
+
+    const RULE_TEXT = [
+      '【開発ルール】',
+      '- 1変数ルール：1回の検証・修正につき変更は1〜2点までに絞る。',
+      '- 仮説と合格基準の先出し：修正前に原因仮説とPass/Fail基準を確認する。',
+      '- 脱線防止：今のステップ完了前に新機能や別案へ広げない。',
+      '- 切り分け優先：原因特定前に全面作り直しをしない。'
+    ].join('\n');
+
+    const defaultState = () => ({
+      currentProjectId: 'p1',
+      projects: {
+        p1: {
+          name: 'Handoff Pad（試作）',
+          mode: 'gemini',
+          includeRules: true,
+          context: '',
+          hypothesis: '',
+          changes: '',
+          criteria: '',
+          history: []
+        }
+      }
+    });
+
+    let state = loadState();
+
+    const els = {
+      projectSelect: document.getElementById('projectSelect'),
+      addProjectBtn: document.getElementById('addProjectBtn'),
+      exportJsonBtn: document.getElementById('exportJsonBtn'),
+      importJsonBtn: document.getElementById('importJsonBtn'),
+      importFile: document.getElementById('importFile'),
+      modeGemini: document.getElementById('modeGemini'),
+      modeAg: document.getElementById('modeAg'),
+      includeRules: document.getElementById('includeRules'),
+      contextInput: document.getElementById('contextInput'),
+      hypothesisInput: document.getElementById('hypothesisInput'),
+      changesInput: document.getElementById('changesInput'),
+      criteriaInput: document.getElementById('criteriaInput'),
+      clearFormBtn: document.getElementById('clearFormBtn'),
+      previewBox: document.getElementById('previewBox'),
+      copyPromptBtn: document.getElementById('copyPromptBtn'),
+      saveHistoryBtn: document.getElementById('saveHistoryBtn'),
+      downloadMdBtn: document.getElementById('downloadMdBtn'),
+      copyMdBtn: document.getElementById('copyMdBtn'),
+      historyList: document.getElementById('historyList'),
+      toast: document.getElementById('toast')
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.projects || !Object.keys(parsed.projects).length) return defaultState();
+        if (!parsed.projects[parsed.currentProjectId]) {
+          parsed.currentProjectId = Object.keys(parsed.projects)[0];
+        }
+        return parsed;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function currentProject() {
+      return state.projects[state.currentProjectId];
+    }
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => els.toast.classList.remove('show'), 1800);
+    }
+
+    async function copyText(text, msg = 'コピーしました') {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(msg);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(msg);
+      }
+    }
+
+    function buildPrompt(p) {
+      const targetLine = p.mode === 'gemini'
+        ? '【依頼先：Gemini（設計・原因切り分け）】'
+        : '【依頼先：Antigravity（実装・修正）】';
+
+      const parts = [
+        `# Project: ${p.name}`,
+        targetLine
+      ];
+
+      if (p.includeRules) {
+        parts.push(RULE_TEXT);
+      }
+
+      if (p.context.trim()) {
+        parts.push(`## 現在の状況 / 前回の結果\n${p.context.trim()}`);
+      }
+      if (p.hypothesis.trim()) {
+        parts.push(`## 原因仮説 / 相談軸\n${p.hypothesis.trim()}`);
+      }
+      if (p.changes.trim()) {
+        parts.push(`## 今回の変更点（1〜2点）\n${p.changes.trim()}`);
+      }
+      if (p.criteria.trim()) {
+        parts.push(`## 合格基準（Pass / Fail）\n${p.criteria.trim()}`);
+      }
+
+      const closing = p.mode === 'gemini'
+        ? 'まずは原因の切り分けと、次にAntigravityへ渡す最小の修正方針を整理してください。'
+        : '上記の変更点のみを実施し、変更箇所と確認手順を簡潔に報告してください。';
+
+      parts.push(closing);
+      return parts.join('\n\n');
+    }
+
+    function buildHandoffMd(p) {
+      const now = new Date().toLocaleString('ja-JP');
+      const lines = [
+        `# HANDOFF - ${p.name}`,
+        `Updated: ${now}`,
+        '',
+        '## 最新の作業メモ',
+        `- 状況: ${p.context.trim() || '（未入力）'}`,
+        `- 仮説: ${p.hypothesis.trim() || '（未入力）'}`,
+        `- 変更点: ${p.changes.trim() || '（未入力）'}`,
+        `- 合格基準: ${p.criteria.trim() || '（未入力）'}`,
+        '',
+        '## 履歴タイムライン'
+      ];
+
+      if (!p.history.length) {
+        lines.push('（履歴なし）');
+      } else {
+        p.history.forEach((h, i) => {
+          const role = h.mode === 'gemini' ? 'Gemini' : 'Antigravity';
+          lines.push(`### ${p.history.length - i}. [${h.time}] To: ${role}`);
+          lines.push(h.text);
+          lines.push('');
+        });
+      }
+      return lines.join('\n');
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderProjects() {
+      els.projectSelect.innerHTML = Object.entries(state.projects)
+        .map(([id, p]) => `<option value="${id}" ${id === state.currentProjectId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`)
+        .join('');
+    }
+
+    function renderForm() {
+      const p = currentProject();
+      els.modeGemini.className = 'mode-btn' + (p.mode === 'gemini' ? ' active-gemini' : '');
+      els.modeAg.className = 'mode-btn' + (p.mode === 'ag' ? ' active-ag' : '');
+      els.includeRules.checked = !!p.includeRules;
+      els.contextInput.value = p.context;
+      els.hypothesisInput.value = p.hypothesis;
+      els.changesInput.value = p.changes;
+      els.criteriaInput.value = p.criteria;
+      els.previewBox.textContent = buildPrompt(p);
+    }
+
+    function renderHistory() {
+      const p = currentProject();
+      if (!p.history.length) {
+        els.historyList.innerHTML = '<div class="empty">まだ履歴がありません。「履歴に記録」でここに残ります。</div>';
+        return;
+      }
+
+      els.historyList.innerHTML = p.history.map((item, idx) => {
+        const badgeClass = item.mode === 'gemini' ? 'badge-gemini' : 'badge-ag';
+        const badgeLabel = item.mode === 'gemini' ? 'Gemini' : 'Antigravity';
+        return `
+          <div class="history-item">
+            <div class="history-head">
+              <span class="badge ${badgeClass}">${badgeLabel}</span>
+              <span>${escapeHtml(item.time)}</span>
+            </div>
+            <div class="history-body">${escapeHtml(item.text)}</div>
+            <div class="history-actions">
+              <button type="button" class="btn-small" data-copy-idx="${idx}">再コピー</button>
+              <button type="button" class="btn-small btn-danger" data-del-idx="${idx}">削除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderProjects();
+      renderForm();
+      renderHistory();
+    }
+
+    function updateField(key, val) {
+      const p = currentProject();
+      p[key] = val;
+      saveState();
+      els.previewBox.textContent = buildPrompt(p);
+    }
+
+    // Events
+    els.projectSelect.addEventListener('change', (e) => {
+      state.currentProjectId = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    els.addProjectBtn.addEventListener('click', () => {
+      const name = prompt('新しいプロジェクト名を入力してください');
+      if (!name || !name.trim()) return;
+      const id = 'p_' + Date.now();
+      state.projects[id] = {
+        name: name.trim(),
+        mode: 'gemini',
+        includeRules: true,
+        context: '',
+        hypothesis: '',
+        changes: '',
+        criteria: '',
+        history: []
+      };
+      state.currentProjectId = id;
+      saveState();
+      renderAll();
+      showToast('プロジェクトを追加しました');
+    });
+
+    els.modeGemini.addEventListener('click', () => {
+      currentProject().mode = 'gemini';
+      saveState();
+      renderForm();
+    });
+
+    els.modeAg.addEventListener('click', () => {
+      currentProject().mode = 'ag';
+      saveState();
+      renderForm();
+    });
+
+    els.includeRules.addEventListener('change', (e) => updateField('includeRules', e.target.checked));
+    els.contextInput.addEventListener('input', (e) => updateField('context', e.target.value));
+    els.hypothesisInput.addEventListener('input', (e) => updateField('hypothesis', e.target.value));
+    els.changesInput.addEventListener('input', (e) => updateField('changes', e.target.value));
+    els.criteriaInput.addEventListener('input', (e) => updateField('criteria', e.target.value));
+
+    els.clearFormBtn.addEventListener('click', () => {
+      if (!confirm('現在の入力欄をすべてクリアしますか？（履歴は残ります）')) return;
+      const p = currentProject();
+      p.context = '';
+      p.hypothesis = '';
+      p.changes = '';
+      p.criteria = '';
+      saveState();
+      renderForm();
+      showToast('入力をクリアしました');
+    });
+
+    els.copyPromptBtn.addEventListener('click', () => {
+      copyText(buildPrompt(currentProject()), 'プロンプトをコピーしました');
+    });
+
+    els.saveHistoryBtn.addEventListener('click', () => {
+      const p = currentProject();
+      const text = buildPrompt(p);
+      p.history.unshift({
+        time: new Date().toLocaleString('ja-JP'),
+        mode: p.mode,
+        text
+      });
+      saveState();
+      renderHistory();
+      showToast('履歴に記録しました');
+    });
+
+    els.historyList.addEventListener('click', (e) => {
+      const copyIdx = e.target.getAttribute('data-copy-idx');
+      const delIdx = e.target.getAttribute('data-del-idx');
+      const p = currentProject();
+      if (copyIdx !== null) {
+        copyText(p.history[Number(copyIdx)].text, '履歴をコピーしました');
+      } else if (delIdx !== null) {
+        p.history.splice(Number(delIdx), 1);
+        saveState();
+        renderHistory();
+        showToast('履歴を削除しました');
+      }
+    });
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    els.downloadMdBtn.addEventListener('click', () => {
+      const p = currentProject();
+      downloadFile('HANDOFF.md', buildHandoffMd(p), 'text/markdown;charset=utf-8');
+      showToast('HANDOFF.mdを書き出しました');
+    });
+
+    els.copyMdBtn.addEventListener('click', () => {
+      copyText(buildHandoffMd(currentProject()), 'HANDOFF.md全文をコピーしました');
+    });
+
+    els.exportJsonBtn.addEventListener('click', () => {
+      downloadFile('handoff-pad-backup.json', JSON.stringify(state, null, 2), 'application/json');
+      showToast('JSONバックアップを保存しました');
+    });
+
+    els.importJsonBtn.addEventListener('click', () => els.importFile.click());
+
+    els.importFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!imported.projects) throw new Error('invalid');
+          state = imported;
+          saveState();
+          renderAll();
+          showToast('JSONを読み込みました');
+        } catch {
+          alert('JSONの形式が正しくありません。');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // PWA Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
