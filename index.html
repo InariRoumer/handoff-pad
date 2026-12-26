@@ -328,6 +328,73 @@
       padding: 20px 8px;
     }
 
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 600px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .modal-section {
+      margin-bottom: 14px;
+    }
+
+    .modal-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .modal-section h3 {
+      margin: 0 0 6px;
+      font-size: 0.92rem;
+      color: var(--accent);
+    }
+
+    .modal-section ul {
+      margin: 0;
+      padding-left: 1.2em;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
     @media (max-width: 900px) {
       main {
         grid-template-columns: 1fr;
@@ -360,6 +427,7 @@
       <button type="button" class="btn-small" id="addProjectBtn">＋新規</button>
       <button type="button" class="btn-small" id="exportJsonBtn">JSON保存</button>
       <button type="button" class="btn-small" id="importJsonBtn">JSON読込</button>
+      <button type="button" class="btn-small" id="helpBtn" aria-label="使い方">？</button>
       <input type="file" id="importFile" accept=".json" hidden>
     </div>
   </header>
@@ -426,6 +494,42 @@
 
   <div class="toast" id="toast"></div>
 
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="helpModalTitle">Handoff Pad 使い方ガイド</h2>
+        <button type="button" class="btn-small" id="closeHelpBtn">閉じる</button>
+      </div>
+
+      <div class="modal-section">
+        <h3>1. 基本の1往復（使い方）</h3>
+        <ul>
+          <li>① 送り先を選ぶ（設計・相談なら「Geminiへ」、修正指示なら「Antigravityへ」）</li>
+          <li>② 左ペインにメモを書く（空欄の項目は自動で省かれるため、必要な欄だけでOK）</li>
+          <li>③「コピーして履歴に記録」を押して、Gemini / Antigravity へ貼り付ける</li>
+          <li>④ 次のターンへ進むときは「入力をクリア」（過去の記録は履歴に残る）</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>2. 上部ボタンの役割</h3>
+        <ul>
+          <li><strong>プロジェクト切替プルダウン</strong>：案件ごとにメモ欄と履歴を分けて管理</li>
+          <li><strong>＋新規</strong>：新しいプロジェクトページを追加</li>
+          <li><strong>JSON保存 / 読込</strong>：全プロジェクトのバックアップ・端末間（タブレット⇔PC）の引っ越し用</li>
+        </ul>
+      </div>
+
+      <div class="modal-section">
+        <h3>3. HANDOFF.md と JSON の使い分け</h3>
+        <ul>
+          <li><strong>HANDOFF.md（書き出し / 全文コピー）</strong>：AIや人間が読むための引き継ぎ記録。新しいチャットや別AIへ文脈を一気に渡したいときに使う</li>
+          <li><strong>JSON（保存 / 読込）</strong>：アプリ同士で全データを復元・移行するためのバックアップファイル</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'handoff_pad_v1';
 
@@ -461,6 +565,9 @@
       exportJsonBtn: document.getElementById('exportJsonBtn'),
       importJsonBtn: document.getElementById('importJsonBtn'),
       importFile: document.getElementById('importFile'),
+      helpBtn: document.getElementById('helpBtn'),
+      helpModal: document.getElementById('helpModal'),
+      closeHelpBtn: document.getElementById('closeHelpBtn'),
       modeGemini: document.getElementById('modeGemini'),
       modeAg: document.getElementById('modeAg'),
       includeRules: document.getElementById('includeRules'),
@@ -787,6 +894,27 @@
       };
       reader.readAsText(file);
       e.target.value = '';
+    });
+
+    function openHelpModal() {
+      els.helpModal.classList.add('open');
+      els.helpModal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeHelpModal() {
+      els.helpModal.classList.remove('open');
+      els.helpModal.setAttribute('aria-hidden', 'true');
+    }
+
+    els.helpBtn.addEventListener('click', openHelpModal);
+    els.closeHelpBtn.addEventListener('click', closeHelpModal);
+    els.helpModal.addEventListener('click', (e) => {
+      if (e.target === els.helpModal) closeHelpModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.helpModal.classList.contains('open')) {
+        closeHelpModal();
+      }
     });
 
     // PWA Service Worker 登録
