@@ -629,63 +629,144 @@
       }
     }
 
-    function buildPrompt(p) {
-      const targetLine = p.mode === 'gemini'
-        ? '【依頼先：Gemini（設計・原因切り分け）】'
-        : '【依頼先：Antigravity（実装・修正）】';
+    function escapeQuoted(str) {
+      return String(str ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/"/g, '\\"')
+        .replace(/\r?\n/g, ' ');
+    }
 
-      const parts = [
-        `# Project: ${p.name}`,
-        targetLine
+    function buildPrompt(p) {
+      const isGemini = p.mode === 'gemini';
+      const targetAgent = isGemini ? 'gemini' : 'antigravity';
+      const role = isGemini ? 'design_and_triage' : 'implementation_and_fix';
+
+      const sections = [
+        [
+          '<meta>',
+          'schema_version: "1.1"',
+          'source_app: "Handoff Pad"',
+          `project: "${escapeQuoted(p.name)}"`,
+          `target_agent: "${targetAgent}"`,
+          `role: "${role}"`,
+          '</meta>'
+        ].join('\n')
       ];
 
       if (p.includeRules) {
-        parts.push(RULE_TEXT);
+        sections.push([
+          '<dev_rules>',
+          '- single_variable_rule: limit each verification or edit to 1-2 changes.',
+          '- hypothesis_and_criteria_first: state root-cause hypothesis and Pass/Fail criteria before proposing or executing changes.',
+          '- anti_scope_creep: defer unrelated features or alternative approaches until the current step is complete.',
+          '- triage_before_rewrite: inspect current wiring and isolate root cause before proposing a rewrite.',
+          '- response_language: reply in Japanese while preserving exact machine-readable tags in the paste-back block.',
+          '</dev_rules>'
+        ].join('\n'));
       }
 
-      if (p.context.trim()) {
-        parts.push(`## 現在の状況 / 前回の結果\n${p.context.trim()}`);
-      }
-      if (p.hypothesis.trim()) {
-        parts.push(`## 原因仮説 / 相談軸\n${p.hypothesis.trim()}`);
-      }
-      if (p.changes.trim()) {
-        parts.push(`## 今回の変更点（1〜2点）\n${p.changes.trim()}`);
-      }
-      if (p.criteria.trim()) {
-        parts.push(`## 合格基準（Pass / Fail）\n${p.criteria.trim()}`);
+      const fields = [
+        ['current_status', p.context],
+        ['hypothesis_or_focus', p.hypothesis],
+        ['planned_changes', p.changes],
+        ['pass_fail_criteria', p.criteria]
+      ];
+      fields.forEach(([tag, value]) => {
+        const trimmed = String(value ?? '').trim();
+        if (trimmed) {
+          sections.push(`<${tag}>\n${trimmed}\n</${tag}>`);
+        }
+      });
+
+      const taskBlock = isGemini
+        ? [
+            '<task>',
+            'objective: Isolate the root cause and design the minimal next change (1-2 points) for Antigravity.',
+            'steps:',
+            '1) Diagnose current status and hypothesis.',
+            '2) Define at most 1-2 surgical changes.',
+            '3) Specify clear Pass/Fail criteria and an Antigravity-ready instruction brief.',
+            '</task>'
+          ].join('\n')
+        : [
+            '<task>',
+            'objective: Execute only the specified 1-2 changes, verify against Pass/Fail criteria, and report concise results.',
+            'steps:',
+            '1) State change plan and Pass/Fail checks before editing.',
+            '2) Modify only the scoped target without touching unrelated features.',
+            '3) Verify Pass/Fail criteria and summarize diff and verification results.',
+            '</task>'
+          ].join('\n');
+      sections.push(taskBlock);
+
+      if (p.includeRules) {
+        const contractFields = isGemini
+          ? [
+              'root_cause_hypothesis: <concise summary>',
+              'planned_changes_max_2: <concise summary>',
+              'pass_fail_criteria: <concise summary>'
+            ]
+          : [
+              'changed_files: <concise summary>',
+              'verification_status: <PASS/FAIL + reason short>',
+              'next_check_or_error: <concise summary>'
+            ];
+        sections.push([
+          '<output_contract>',
+          'At the end of your reply, include a concise 3-6 line summary wrapped with exact start and end markers:',
+          '=== PASTE_BACK_START ===',
+          ...contractFields,
+          '=== PASTE_BACK_END ===',
+          '</output_contract>'
+        ].join('\n'));
       }
 
-      const closing = p.mode === 'gemini'
-        ? 'まずは原因の切り分けと、次にAntigravityへ渡す最小の修正方針を整理してください。'
-        : '上記の変更点のみを実施し、変更箇所と確認手順を簡潔に報告してください。';
-
-      parts.push(closing);
-      return parts.join('\n\n');
+      return `<handoff_prompt>\n${sections.join('\n\n')}\n</handoff_prompt>`;
     }
 
     function buildHandoffMd(p) {
-      const now = new Date().toLocaleString('ja-JP');
+      const updatedAt = new Date().toISOString();
+      const projectName = String(p.name ?? '');
+      const currentTarget = String(p.mode ?? '');
+      const formatField = (value) => String(value ?? '').trim() || '(empty)';
+
       const lines = [
-        `# HANDOFF - ${p.name}`,
-        `Updated: ${now}`,
+        '---',
+        'schema_version: "1.1"',
+        'source_app: "Handoff Pad"',
+        `project: "${escapeQuoted(projectName)}"`,
+        `current_target: "${escapeQuoted(currentTarget)}"`,
+        `updated_at: "${updatedAt}"`,
+        '---',
         '',
-        '## 最新の作業メモ',
-        `- 状況: ${p.context.trim() || '（未入力）'}`,
-        `- 仮説: ${p.hypothesis.trim() || '（未入力）'}`,
-        `- 変更点: ${p.changes.trim() || '（未入力）'}`,
-        `- 合格基準: ${p.criteria.trim() || '（未入力）'}`,
+        `# HANDOFF: ${projectName}`,
         '',
-        '## 履歴タイムライン'
+        '## current_status',
+        formatField(p.context),
+        '',
+        '## hypothesis_or_focus',
+        formatField(p.hypothesis),
+        '',
+        '## planned_changes',
+        formatField(p.changes),
+        '',
+        '## pass_fail_criteria',
+        formatField(p.criteria),
+        '',
+        '## handoff_history'
       ];
 
-      if (!p.history.length) {
-        lines.push('（履歴なし）');
+      const history = Array.isArray(p.history) ? p.history : [];
+      if (!history.length) {
+        lines.push('(empty)');
       } else {
-        p.history.forEach((h, i) => {
-          const role = h.mode === 'gemini' ? 'Gemini' : 'Antigravity';
-          lines.push(`### ${p.history.length - i}. [${h.time}] To: ${role}`);
-          lines.push(h.text);
+        history.forEach((h, i) => {
+          const item = h && typeof h === 'object' ? h : {};
+          const role = item.mode === 'gemini' ? 'Gemini' : 'Antigravity';
+          const time = item.time != null ? String(item.time) : '';
+          const text = item.text != null ? String(item.text) : '';
+          lines.push(`### ${history.length - i}. [${time}] To: ${role}`);
+          lines.push(text);
           lines.push('');
         });
       }
